@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "winperfguard"
+version = "1.2.0"
+description = "Windows 11 lightweight background performance monitor and slowdown diagnostician"
+requires-python = ">=3.11"
+dependencies = [
+    "psutil>=6.0",
+    "pystray>=0.19.5",
+    "Pillow>=10.0",
+    "python-docx>=1.1",
+    "fpdf2>=2.8",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pyinstaller>=6.10",
+    "pytest>=8.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-ra"
