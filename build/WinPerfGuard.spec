@@ -8,6 +8,7 @@ block_cipher = None
 PROJECT_ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 SRC_DIR = os.path.join(PROJECT_ROOT, "src")
 ENTRY_SCRIPT = os.path.join(SRC_DIR, "winperfguard", "main.py")
+VERSION_FILE = os.path.join(SPECPATH, "version_info.txt")
 
 EXCLUDES = [
     "pandas",
@@ -74,6 +75,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    version=VERSION_FILE,
 )
 
 coll = COLLECT(
