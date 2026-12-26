@@ -21,6 +21,7 @@
 - [x] **Phase 2：雙軌採集與七大規則** — `sampler.py`、`process_filter.py`、`pdh_collector.py`、`gpu_collector.py`、`anomaly_engine.py`、`os_integration.py`
 - [x] **Phase 3：全方位分析與五類匯出** — `offline_analyzer.py`、`ai_provider.py`、HTML/Word/PDF/MD 與 AI JSON v1.2 / CSV 匯出器
 - [x] **Phase 4：雙程序 UI 與綠色打包** — `tray_app.py`、`export_dialog.py`、`main.py`、`build/WinPerfGuard.spec`、`build/build_release.ps1`
+- [x] **GitHub 公開發布（`v1.2.0`）** — `README.md`、`文件/WinPerfGuard_v1.2_報告解讀說明書.md`、`Chery415/WinPerfGuard` 與 Release 資產（`WinPerfGuard_v1.2_Win64.zip` + `.sha256`）
 
 ---
 
@@ -43,3 +44,9 @@
   - Phase 4：`tray_app.py`、`export_dialog.py`、`main.py`、`build/WinPerfGuard.spec`、`build/build_release.ps1`，完成綠色打包 `dist/WinPerfGuard_v1.2_Win64.zip`（`29.04 MB`，SHA256 `87EADE022A5132FCC8D75BA3577873E955CBC8F94694CC205B82509279EE14CB`）。
 - **測試與驗證**：`pytest` 全套 **39 passed**；常駐端匯入隔離檢查通過；獨立 `WinPerfGuard.exe` 端對端驗證通過（`peak_rss = 47.02 MB < 50 MB`，成功產出全部 8 個匯出檔案）。
 - **文件交付**：產出 `文件/WinPerfGuard_v1.2_安裝說明書.md` 與 `文件/WinPerfGuard_v1.2_使用者操作手冊.md`。
+
+### 2026-12-26
+- **GitHub 發布**：
+  - 新增根目錄 `README.md`，並將 `文件/WinPerfGuard_v1.2_報告解讀說明書.md` 納入版本控制。
+  - 將主分支切換為 `main`，建立公開儲存庫 [`Chery415/WinPerfGuard`](https://github.com/Chery415/WinPerfGuard) 並完成推送（註：Windows 環境 `schannel` 出現 CRL 撤銷檢查錯誤，使用 `-c http.sslBackend=openssl` 順利推送）。
+  - 建立 Release [`v1.2.0`](https://github.com/Chery415/WinPerfGuard/releases/tag/v1.2.0)，上傳免安裝版 `WinPerfGuard_v1.2_Win64.zip`（29.04 MB）與 `WinPerfGuard_v1.2_Win64.zip.sha256`。
