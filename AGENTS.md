@@ -66,3 +66,4 @@
   - 產出 `dist/WinPerfGuard_v1.3_Win64.zip`（**29.05 MB**，SHA256 `679ED16AB4B6D74A0C4DA40F27BE64BAFAFC4DCB7F76A4BB577E162CAC4519FF`）與獨立執行檔端對端驗證通過（零使用者路徑外洩）。
   - 新增 `文件/WinPerfGuard_v1.3_系統修訂與Bug修復說明書.md`，更新 `README.md` 與 `AGENTS.md`，並發布 GitHub Release [`v1.3.0`](https://github.com/Chery415/WinPerfGuard/releases/tag/v1.3.0)（嚴格排除 2 份未追蹤之實機 `.docx` 報告未納版控）。
   - **文件資料夾全面對齊 `v1.3`**：將安裝說明書、使用者操作手冊與報告解讀說明書升級改名為 `WinPerfGuard_v1.3_*.md`，並同步更新 `Antigravity 環境自動檢查與安裝手冊.markdown`（版本、`32x32` 圖示、SHA256、Schema v1.3、規則 C1 6 門檻、`EXITED_PARENT`、I/O 口徑正名、`--no-redact` 與預設全量脫敏）及 `README.md` 連結。
+  - **系統架構規劃與建置說明書升級為 `v1.3`**：以 `python-docx` 原地修訂並改名為 `文件/Windows11_背景常駐效能監控與自動分析應用程式_系統架構規劃與建置說明書_v1.3.docx`（完整保留原排版與 2 張嵌入架構圖，同步更新 `NtQuerySystemInformation(5)`、`boot_time` DDL 自動遷移、`RULE_C` 6 門檻、Schema v1.3、JSON+3 CSV 預設脫敏、`32x32` 圖示、版本履歷與 Phase 5 驗收列），並更新 `README.md` 連結。

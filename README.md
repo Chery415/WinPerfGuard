@@ -28,7 +28,7 @@
 - [安裝說明書 (`WinPerfGuard_v1.3_安裝說明書.md`)](./文件/WinPerfGuard_v1.3_安裝說明書.md)
 - [使用者操作手冊 (`WinPerfGuard_v1.3_使用者操作手冊.md`)](./文件/WinPerfGuard_v1.3_使用者操作手冊.md)
 - [報告解讀說明書 (`WinPerfGuard_v1.3_報告解讀說明書.md`)](./文件/WinPerfGuard_v1.3_報告解讀說明書.md)
-- [系統架構規劃與建置說明書 v1.2 (`.docx`)](./文件/Windows11_背景常駐效能監控與自動分析應用程式_系統架構規劃與建置說明書_v1.2.docx)
+- [系統架構規劃與建置說明書 v1.3 (`.docx`)](./文件/Windows11_背景常駐效能監控與自動分析應用程式_系統架構規劃與建置說明書_v1.3.docx)
 - [需求分析書 v2.0 (`.docx`)](./文件/WinPerfGuard_Windows11_背景常駐效能監控與遲緩診斷系統_需求分析書_v2.0.docx)
 
 ## 開發與測試
