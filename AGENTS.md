@@ -29,7 +29,7 @@
 ## 待辦事項（Next Steps）
 
 - [ ] 於實際公司 Windows 11（Standard User、無 Python）環境解壓 `dist/WinPerfGuard_v1.3_Win64.zip` 進行端對端驗收（含跨重開機、`session_summaries`、`reboot_count`、`RULE_C_MEM_LEAK` 零誤報、1 小時／24 小時耐力壓測與三層自啟測試）。
-- [ ] （選配）視需要將 `文件/WinPerfGuard_v1.2_安裝說明書.md` 與 `文件/WinPerfGuard_v1.2_使用者操作手冊.md` 轉出 `.docx` 或 `.pdf` 版本。
+- [ ] （選配）視需要將 `文件/WinPerfGuard_v1.3_安裝說明書.md` 與 `文件/WinPerfGuard_v1.3_使用者操作手冊.md` 轉出 `.docx` 或 `.pdf` 版本。
 - [ ] （選配）若公司有 AppLocker／WDAC 政策，提供 `.sha256` 雜湊值向 IT 申請白名單放行。
 
 ---
@@ -65,3 +65,4 @@
   - 新增 `tests/test_v13_bugfixes.py`，`build/build_release.ps1` 全套 **`44 passed in 12.59s`**。
   - 產出 `dist/WinPerfGuard_v1.3_Win64.zip`（**29.05 MB**，SHA256 `679ED16AB4B6D74A0C4DA40F27BE64BAFAFC4DCB7F76A4BB577E162CAC4519FF`）與獨立執行檔端對端驗證通過（零使用者路徑外洩）。
   - 新增 `文件/WinPerfGuard_v1.3_系統修訂與Bug修復說明書.md`，更新 `README.md` 與 `AGENTS.md`，並發布 GitHub Release [`v1.3.0`](https://github.com/Chery415/WinPerfGuard/releases/tag/v1.3.0)（嚴格排除 2 份未追蹤之實機 `.docx` 報告未納版控）。
+  - **文件資料夾全面對齊 `v1.3`**：將安裝說明書、使用者操作手冊與報告解讀說明書升級改名為 `WinPerfGuard_v1.3_*.md`，並同步更新 `Antigravity 環境自動檢查與安裝手冊.markdown`（版本、`32x32` 圖示、SHA256、Schema v1.3、規則 C1 6 門檻、`EXITED_PARENT`、I/O 口徑正名、`--no-redact` 與預設全量脫敏）及 `README.md` 連結。

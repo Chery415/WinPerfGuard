@@ -1,8 +1,8 @@
-# WinPerfGuard v1.2 — 安裝說明書
+# WinPerfGuard v1.3 — 安裝說明書
 
 > **適用對象**：公司 Windows 11 使用者（標準使用者權限、無系統管理員權限）、IT 協助人員  
-> **對應交付檔**：`WinPerfGuard_v1.2_Win64.zip`（綠色免安裝版，29.04 MB）  
-> **SHA256 校驗碼**：`87EADE022A5132FCC8D75BA3577873E955CBC8F94694CC205B82509279EE14CB`
+> **對應交付檔**：`WinPerfGuard_v1.3_Win64.zip`（綠色免安裝版，29.05 MB）  
+> **SHA256 校驗碼**：`679ED16AB4B6D74A0C4DA40F27BE64BAFAFC4DCB7F76A4BB577E162CAC4519FF`
 
 ---
 
@@ -23,19 +23,19 @@
 ## 二、快速安裝步驟（免安裝綠色部署）
 
 ### 步驟 1：取得並驗證部署包（選做，建議）
-將 `WinPerfGuard_v1.2_Win64.zip` 與 `WinPerfGuard_v1.2_Win64.zip.sha256` 複製到目標電腦後，可開啟 PowerShell 執行雜湊核對：
+將 `WinPerfGuard_v1.3_Win64.zip` 與 `WinPerfGuard_v1.3_Win64.zip.sha256` 複製到目標電腦後，可開啟 PowerShell 執行雜湊核對：
 
 ```powershell
-Get-FileHash -Path ".\WinPerfGuard_v1.2_Win64.zip" -Algorithm SHA256
+Get-FileHash -Path ".\WinPerfGuard_v1.3_Win64.zip" -Algorithm SHA256
 ```
 
 確認輸出的雜湊值與以下字串一致：
 ```
-87EADE022A5132FCC8D75BA3577873E955CBC8F94694CC205B82509279EE14CB
+679ED16AB4B6D74A0C4DA40F27BE64BAFAFC4DCB7F76A4BB577E162CAC4519FF
 ```
 
 ### 步驟 2：解壓縮至使用者可寫入目錄
-對 `WinPerfGuard_v1.2_Win64.zip` 按右鍵 →「解壓縮全部...」，建議放置在**目前使用者具有寫入權限**且不易誤刪的位置，例如：
+對 `WinPerfGuard_v1.3_Win64.zip` 按右鍵 →「解壓縮全部...」，建議放置在**目前使用者具有寫入權限**且不易誤刪的位置，例如：
 - `D:\Tools\WinPerfGuard\`
 - `C:\Users\<您的帳號>\Tools\WinPerfGuard\`
 
@@ -79,7 +79,7 @@ Get-FileHash -Path ".\WinPerfGuard_v1.2_Win64.zip" -Algorithm SHA256
 
 | 狀況 | 可能原因與處理方式 |
 | :--- | :--- |
-| 雙擊後沒有反應或被攔截 | 公司若啟用 AppLocker／WDAC 禁止執行未簽署的 `.exe`，請將 `WinPerfGuard_v1.2_Win64.zip.sha256` 交由 IT 申請雜湊值或資料夾白名單放行。 |
+| 雙擊後沒有反應或被攔截 | 公司若啟用 AppLocker／WDAC 禁止執行未簽署的 `.exe`，請將 `WinPerfGuard_v1.3_Win64.zip.sha256` 交由 IT 申請雜湊值或資料夾白名單放行。 |
 | 系統匣找不到圖示 | 點選 Windows 11 右下角 `^` 展開隱藏圖示；也可在「工作列設定 → 其他系統匣圖示」將 `WinPerfGuard` 設為「開啟」。 |
 | 重複雙擊會開好幾個嗎？ | 不會。程式內建單實例鎖（Mutex），同一登入工作階段只會保留一個背景常駐程序。 |
 | 開機自啟無法勾選／顯示 `未啟用` | 代表公司 GPO 同時封鎖了個人登錄檔、啟動資料夾與個人工作排程器；此時仍可手動雙擊 `WinPerfGuard.exe` 啟動使用。 |
@@ -94,6 +94,8 @@ Get-FileHash -Path ".\WinPerfGuard_v1.2_Win64.zip" -Algorithm SHA256
 2. 將新版本解壓覆蓋原程式資料夾（預設模式下資料位於 `%LOCALAPPDATA%\WinPerfGuard\`，歷史紀錄會自動保留；若為可攜模式，請保留原本的 `data\` 資料夾與 `portable.flag`）。
 3. 重新雙擊 `WinPerfGuard.exe` 啟動。
 
+> ℹ️ **v1.2 → v1.3 資料庫相容性**：既有的 `winperfguard.db` 無需刪除或重建；`v1.3` 啟動時會自動執行向下相容遷移（補齊 `system_metrics.boot_time` 欄位），完整保留歷史紀錄。
+
 ### 完全移除（不留殘餘服務）
 1. 系統匣圖示按右鍵 → 取消勾選 **「開機自動啟動」**。
 2. 系統匣圖示按右鍵 → 點選 **「結束程式」**。
@@ -106,7 +108,7 @@ Get-FileHash -Path ".\WinPerfGuard_v1.2_Win64.zip" -Algorithm SHA256
 
 ## 五、進階：開發機自行重新打包說明（僅開發者）
 
-若日後修改原始碼需重新產出 `WinPerfGuard_v1.2_Win64.zip`，請在已安裝 `.venv` 的 Windows 開發機專案根目錄執行：
+若日後修改原始碼需重新產出 `WinPerfGuard_v1.3_Win64.zip`，請在已安裝 `.venv` 的 Windows 開發機專案根目錄執行：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build\build_release.ps1
@@ -116,4 +118,4 @@ powershell -ExecutionPolicy Bypass -File build\build_release.ps1
 1. `pytest` 全套單元與整合測試（若失敗則中止打包）
 2. PyInstaller `--onedir --windowed` 打包（輸出至 `dist\WinPerfGuard\`）
 3. 自動寫入 `README_DEPLOY.txt`
-4. 壓縮產出 `dist\WinPerfGuard_v1.2_Win64.zip` 與 `.sha256` 校驗檔
+4. 壓縮產出 `dist\WinPerfGuard_v1.3_Win64.zip` 與 `.sha256` 校驗檔

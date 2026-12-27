@@ -25,9 +25,9 @@
 所有文件位於 [`文件/`](./文件/) 目錄：
 
 - [v1.3 系統修訂與 Bug 修復說明書 (`WinPerfGuard_v1.3_系統修訂與Bug修復說明書.md`)](./文件/WinPerfGuard_v1.3_系統修訂與Bug修復說明書.md)
-- [安裝說明書 (`WinPerfGuard_v1.2_安裝說明書.md`)](./文件/WinPerfGuard_v1.2_安裝說明書.md)
-- [使用者操作手冊 (`WinPerfGuard_v1.2_使用者操作手冊.md`)](./文件/WinPerfGuard_v1.2_使用者操作手冊.md)
-- [報告解讀說明書 (`WinPerfGuard_v1.2_報告解讀說明書.md`)](./文件/WinPerfGuard_v1.2_報告解讀說明書.md)
+- [安裝說明書 (`WinPerfGuard_v1.3_安裝說明書.md`)](./文件/WinPerfGuard_v1.3_安裝說明書.md)
+- [使用者操作手冊 (`WinPerfGuard_v1.3_使用者操作手冊.md`)](./文件/WinPerfGuard_v1.3_使用者操作手冊.md)
+- [報告解讀說明書 (`WinPerfGuard_v1.3_報告解讀說明書.md`)](./文件/WinPerfGuard_v1.3_報告解讀說明書.md)
 - [系統架構規劃與建置說明書 v1.2 (`.docx`)](./文件/Windows11_背景常駐效能監控與自動分析應用程式_系統架構規劃與建置說明書_v1.2.docx)
 - [需求分析書 v2.0 (`.docx`)](./文件/WinPerfGuard_Windows11_背景常駐效能監控與遲緩診斷系統_需求分析書_v2.0.docx)
 

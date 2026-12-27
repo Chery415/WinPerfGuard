@@ -1,4 +1,4 @@
-# WinPerfGuard v1.2 — 使用者操作手冊
+# WinPerfGuard v1.3 — 使用者操作手冊
 
 > **用途說明**：協助您在背景極低干擾下持續記錄 Windows 11 效能數據（預設每 15 秒採樣一次、本機保存 14 天），並於電腦發生卡頓或異常時，一鍵匯出分析報告或 AI 二次分析資料包。
 
@@ -15,11 +15,11 @@
 
 將滑鼠停留在圖示上（Hover），會顯示即時摘要提示：
 ```text
-WinPerfGuard v1.2 [正常]
+WinPerfGuard v1.3 [正常]
 CPU 18.4% | 效能 112% | RAM 46.2%
 ```
 
-> 💡 **休眠與關機保護**：電腦進入睡眠／休眠喚醒後，程式會自動重置基準並標記 `SYSTEM_WAKE`，避免誤報假性 100% 警報；關機或登出前亦會自動安全存檔（SQLite WAL checkpoint），不會損毀歷史資料。
+> 💡 **啟動暖機、休眠與關機保護**：`v1.3` 啟動時會先執行可中斷的 0.5 秒基線暖機，讓首筆 `APP_START` 採樣即與行程紀錄對齊且不含 `0.0%` 假低點；同時記錄系統開機時間（`boot_time`）以精準辨識重開機與時間斷層。電腦進入睡眠／休眠喚醒後會自動重置基準並標記 `SYSTEM_WAKE`，關機或登出前亦會自動安全存檔（SQLite WAL checkpoint）。
 
 ---
 
@@ -83,10 +83,12 @@ CPU 18.4% | 效能 112% | RAM 46.2%
 
 | 檔案名稱 | 內容說明 |
 | :--- | :--- |
-| `ai_context_summary.json` | 精簡高密度 JSON（Schema v1.2，自動控管 ≤ 30,000 字元以節省 Token），包含主機概況、核心 KPI、異常事件佐證、Top 10 CPU（含父行程鏈）與 Top 10 IOPS 排行。 |
-| `raw_system_metrics.csv` | 所選區間的完整系統層級原始採樣（`utf-8-sig`，Excel 可直接開啟不亂碼）。 |
-| `raw_process_metrics.csv` | 所選區間的完整子程式明細（含 `cmdline`、IOPS、權限狀態等）。 |
-| `raw_anomaly_events.csv` | 所選區間的所有異常事件完整紀錄。 |
+| `ai_context_summary.json` | 精簡高密度 JSON（**Schema v1.3**，自動控管 ≤ 30,000 字元以節省 Token），包含 `schema_notes`、`analysis_window`（含 `reboot_count` 與 `gaps` 斷層清單）、`session_summaries`（跨重開機或 AC/DC 混用分段摘要）、核心 KPI（含 `avg_mem_pct`、`peak_mem_pct`、`min_sys_drive_free_pct`）、`anomaly_summary`（依 `CRITICAL > WARNING > INFO` 優先保留與截斷標記）、異常事件結構化 `target_process` 與窗內實算 `top_offenders_by_iops`、Top 10 CPU（含父行程鏈）、Top 10 IOPS 與 **`top_10_by_io_bytes`**（依總讀寫流量 MB 排行）。 |
+| `raw_system_metrics.csv` | 所選區間的完整系統層級原始採樣（`utf-8-sig`，含 `boot_time`，Excel 可直接開啟不亂碼）。 |
+| `raw_process_metrics.csv` | 所選區間的完整子程式明細（含 `cmdline`、每採樣間隔之非負增量 `io_*`、權限狀態等）。 |
+| `raw_anomaly_events.csv` | 所選區間的所有異常事件完整紀錄（含 `evidence_json`）。 |
+
+> 🔒 **全量預設脫敏（v1.3）**：匯出 AI 資料包時，「去識別化遮罩」預設會同時套用至 **`ai_context_summary.json` 與全部 3 份原始 CSV**（包含 `raw_process_metrics.csv` 與 `raw_anomaly_events.csv` 的 `evidence_json`），將真實使用者路徑與帳號替換為 `[USER]`／`[MASKED_USER]`（並保留 `NT AUTHORITY\`、`BUILTIN\` 與 `[ACCESS_DENIED]`）。
 
 **使用建議**：可直接將 `ai_context_summary.json` 提供給 Claude Code 或其他 AI 助理進行快速根因判讀；若 AI 需要核對某個瞬間細節，再讓它進一步查閱三份 `raw_*.csv`。
 
@@ -114,7 +116,7 @@ CPU 18.4% | 效能 112% | RAM 46.2%
 | :--- | :--- | :--- | :--- |
 | **規則 A：多核持續滿載** | `CRITICAL` | ≥ 3 個邏輯核心同時 ≥ 90%，持續 ≥ 3 次採樣（約 45 秒） | 查看 Top CPU 子程式與父行程鏈，排查編譯、批次腳本或背景子進程風暴。 |
 | **規則 B：單程持續高佔** | `WARNING` | 單一行程 ≥ 100% 單核基準，持續 ≥ 4 次（約 60 秒） | `User > 85%` 多為運算迴圈／腳本卡死；`Sys > 40%` 多為系統呼叫或檔案鎖競爭。 |
-| **規則 C：記憶體洩漏／大流量** | `INFO` | 同行程 1 小時內 RSS 成長 > 30% 且 > 500 MB；或總磁碟讀寫 > 150 MB/s 持續 3 次 | 疑似記憶體洩漏、大型備份、壓縮或檔案掃描佔滿頻寬。 |
+| **規則 C：記憶體洩漏／大流量** | `INFO` | **記憶體洩漏（C1，須同時滿足 6 項條件）**：持續 ≥ 30 分鐘、基準 RSS ≥ 100 MB、增量 ≥ 250 MB 且增幅 ≥ 50%、線性回歸斜率 > 0、尾段 15 分鐘平均 ≥ 峰值 85%、同 PID 不重疊開立，且排除 `Memory Compression`；或 **磁碟大流量（C2）**：總讀寫 > 150 MB/s 持續 3 次 | 疑似持續性記憶體洩漏、大型備份、壓縮或檔案掃描佔滿頻寬。 |
 | **規則 D：過熱降頻／電源鎖頻** | `WARNING` | 插電／桌機模式且總 CPU ≥ 15% 時，實際效能% < 50% 持續 ≥ 3 次 | 散熱不良、電源計畫受限或變壓器供電異常，造成 CPU% 不高但整機很頓。 |
 | **規則 E：硬碟低流量高延遲／低空間** | `CRITICAL` / `WARNING` | 磁碟忙碌 ≥ 85%，或（讀／寫延遲 > 50 ms 且平均佇列 ≥ 2）持續 ≥ 3 次；或系統碟剩餘 < 10% | 典型 4K 小檔隨機讀寫阻塞，請依 **IOPS 排行** 排查索引、防毒掃描或開發工具，並清理 C: 槽空間。 |
 | **規則 F：驅動 DPC／ISR 中斷異常** | `WARNING` | ISR% + DPC% ≥ 10% 持續 ≥ 3 次，或連續前景無回應／排程抖動 > 1500 ms | 症狀源於核心驅動或企業防毒／DLP 微過濾層，建議將發生時段回報 IT 排查網卡／USB／顯卡驅動。 |
@@ -137,6 +139,6 @@ CPU 18.4% | 效能 112% | RAM 46.2%
 | `--export-ui --mode report` / `ai` | 直接開啟匯出報告／AI 資料包視窗 |
 | `--settings-ui` | 直接開啟設定視窗 |
 | `--status-ui` | 直接開啟即時狀態檢視視窗 |
-| `--export-cli --start <Unix秒> --end <Unix秒> --out <目錄> --formats html,docx,pdf,md,ai --mask-sensitive` | 無介面批次匯出並輸出 JSON 結果清單 |
+| `--export-cli --start <Unix秒> --end <Unix秒> --out <目錄> --formats html,docx,pdf,md,ai [--mask-sensitive \| --no-redact]` | 無介面批次匯出並輸出 JSON 結果清單（JSON 與 3 份 CSV 預設開啟去識別化遮罩；純本機除錯可加上 `--no-redact` 關閉） |
 | `--data-dir <目錄>` | 指定自訂資料目錄 |
 | `--version` | 顯示版本號 |

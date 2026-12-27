@@ -1,7 +1,7 @@
-# WinPerfGuard v1.2 — 開發環境自動檢查與安裝手冊 (`ENV_SETUP.md`)
+# WinPerfGuard v1.3 — 開發環境自動檢查與安裝手冊 (`ENV_SETUP.md`)
 
 > **給 Google Antigravity Agent 的執行指令**：
-> 請依序讀取並執行本文件中的檢查步驟。目標是確認本台 **Windows 10/11 (64-bit) 開發機** 是否已具備開發與打包 `WinPerfGuard v1.2` 所需的全部工具與 Python 套件。
+> 請依序讀取並執行本文件中的檢查步驟。目標是確認本台 **Windows 10/11 (64-bit) 開發機** 是否已具備開發與打包 `WinPerfGuard v1.3` 所需的全部工具與 Python 套件。
 >
 > **執行原則**：
 > 1. **先檢查，再安裝**：已符合版本要求的工具請直接跳過，不要重複安裝。
@@ -98,7 +98,7 @@ if (-Not (Test-Path ".\.venv\Scripts\python.exe")) {
 | :--- | :--- | :--- |
 | `psutil` | `>= 6.0` | 採集 12 核 CPU、行程全欄位、IOPS 次數、電源狀態與 DPC/ISR |
 | `pystray` | `>= 0.19.5` | Windows 11 右下角系統匣常駐圖示與右鍵選單 |
-| `Pillow` | `>= 10.0` | 動態繪製 16x16 系統匣綠/黃狀態圖示 |
+| `Pillow` | `>= 10.0` | 動態繪製 32x32 系統匣綠/黃狀態圖示 |
 | `python-docx` | `>= 1.1` | 匯出 Word (`.docx`) 正式診斷報告 |
 | `fpdf2` | `>= 2.8` | 匯出輕量繁體中文 PDF 報告 |
 | `pyinstaller` | `>= 6.10` | 打包為免安裝 `--onedir` 綠色資料夾 |
@@ -144,4 +144,4 @@ Test-Path "C:\Windows\Fonts\msjh.ttc"
 | 內建模組 import 測試 | | | |
 | 繁中字型 `msjh.ttc` | | | |
 
-若以上 7 項全數通過，請向使用者回報：**「WinPerfGuard v1.2 開發與打包環境已全部就緒，可以開始執行 Phase 1 開發！」**
+若以上 7 項全數通過，請向使用者回報：**「WinPerfGuard v1.3 開發與打包環境已全部就緒，可以開始執行開發與打包！」**
