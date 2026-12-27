@@ -1,4 +1,4 @@
-"""SQLite WAL storage engine implementing WinPerfGuard v1.2 DDL.
+"""SQLite WAL storage engine implementing WinPerfGuard v1.3 DDL.
 
 Strictly uses Python's built-in ``sqlite3`` module.
 """
@@ -42,7 +42,8 @@ CREATE TABLE IF NOT EXISTS system_metrics (
     cores_over_90_count   INTEGER NOT NULL,
     timer_jitter_ms       INTEGER,
     hung_window_detected  INTEGER DEFAULT 0,
-    marker_flag           TEXT DEFAULT NULL
+    marker_flag           TEXT DEFAULT NULL,
+    boot_time             INTEGER
 );
 
 -- 2. 行程靜態目錄表（依 pid + create_time 去重，避免重複儲存 cmdline）
@@ -159,11 +160,11 @@ INSERT OR REPLACE INTO system_metrics (
     disk_avg_read_ms, disk_avg_write_ms, disk_avg_queue_len,
     sys_drive_free_pct, net_sent_bytes, net_recv_bytes, gpu_total_pct,
     core_max_pct, cores_over_90_count, timer_jitter_ms,
-    hung_window_detected, marker_flag
+    hung_window_detected, marker_flag, boot_time
 ) VALUES (
     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?, ?
 );
 """
 
@@ -214,6 +215,7 @@ class SystemMetricRecord:
     timer_jitter_ms: int | None = None
     hung_window_detected: int = 0
     marker_flag: str | None = None
+    boot_time: int | None = None
 
     def as_tuple(self) -> tuple[Any, ...]:
         return (
@@ -243,6 +245,7 @@ class SystemMetricRecord:
             self.timer_jitter_ms,
             self.hung_window_detected,
             self.marker_flag,
+            self.boot_time,
         )
 
 
@@ -380,12 +383,22 @@ class MetricsDatabase:
         self._conn.execute("PRAGMA foreign_keys = ON;")
 
     def initialize(self) -> None:
-        """Create all v1.2 tables, indexes, and views idempotently."""
+        """Create all v1.3 tables, indexes, and views idempotently and migrate v1.2 DBs."""
         if self.read_only:
             raise RuntimeError("Cannot initialize schema on a read-only database.")
         self._conn.execute("PRAGMA auto_vacuum = INCREMENTAL;")
         with self._conn:
             self._conn.executescript(SCHEMA_DDL)
+        # Migrate existing v1.2 databases missing system_metrics.boot_time.
+        existing_cols = {
+            str(row[1])
+            for row in self._conn.execute("PRAGMA table_info(system_metrics);").fetchall()
+        }
+        if "boot_time" not in existing_cols:
+            with self._conn:
+                self._conn.execute(
+                    "ALTER TABLE system_metrics ADD COLUMN boot_time INTEGER;"
+                )
         # executescript commits implicitly; ensure foreign_keys remains ON.
         self._conn.execute("PRAGMA foreign_keys = ON;")
 

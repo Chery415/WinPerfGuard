@@ -1,4 +1,4 @@
-"""Shared ``ReportPayload v1.2`` data models and pure-Python formatting helpers."""
+"""Shared ``ReportPayload v1.3`` data models and pure-Python formatting helpers."""
 
 from __future__ import annotations
 
@@ -20,16 +20,21 @@ RULE_LABELS: dict[str, str] = {
 }
 
 _WIN_USER_PATH_RE = re.compile(
-    r"([A-Za-z]:\\Users\\)([^\\/:*?\"<>|\s]+)", re.IGNORECASE
+    r"([A-Za-z]:(?:\\\\|\\|/)Users(?:\\\\|\\|/))([^\\/:*?\"<>|\s]+)", re.IGNORECASE
 )
 _DOMAIN_USER_RE = re.compile(
-    r"\b(?!NT AUTHORITY\b|BUILTIN\b)([A-Za-z0-9._-]+\\)([A-Za-z0-9._-]+)\b"
+    r"\b(?!NT AUTHORITY(?:\\\\|\\)|BUILTIN(?:\\\\|\\))([A-Za-z0-9._-]+(?:\\\\|\\))([A-Za-z0-9._-]+)\b"
 )
+_SYSTEM_ACCOUNT_PREFIXES = ("nt authority\\", "builtin\\")
 
 
 def format_iso(ts: int | float) -> str:
     """Format a Unix epoch timestamp as local timezone ISO-8601."""
-    return datetime.fromtimestamp(float(ts)).astimezone().isoformat(timespec="seconds")
+    val = float(ts)
+    try:
+        return datetime.fromtimestamp(val).astimezone().isoformat(timespec="seconds")
+    except (OSError, ValueError, OverflowError):
+        return ""
 
 
 def percentile(values: Sequence[float], p: float) -> float | None:
@@ -59,14 +64,26 @@ def truncate_text(text: str | None, max_len: int = 240) -> str:
 
 
 def mask_sensitive_text(text: str | None) -> str | None:
-    """Mask Windows user profile directories and ``DOMAIN\\user`` identifiers."""
+    """Mask Windows user profile directories (single/double backslash or slash) and ``DOMAIN\\user`` identifiers."""
     if text is None:
         return None
     masked = _WIN_USER_PATH_RE.sub(r"\1[USER]", text)
     # Only apply domain\user masking when string is not already a full filesystem path
-    if ":\\" not in masked:
+    if ":\\" not in masked and ":/" not in masked and "[ACCESS_DENIED]" not in masked:
         masked = _DOMAIN_USER_RE.sub(r"[DOMAIN]\\[USER]", masked)
     return masked
+
+
+def mask_username_value(val: str | None) -> str | None:
+    """Mask a standalone username field while preserving system/sentinel tokens."""
+    if val is None:
+        return None
+    stripped = str(val).strip()
+    if not stripped or stripped == "[ACCESS_DENIED]":
+        return val
+    if stripped.lower().startswith(_SYSTEM_ACCOUNT_PREFIXES):
+        return val
+    return "[MASKED_USER]"
 
 
 def safe_div(num: float, den: float, default: float = 0.0) -> float:
@@ -87,6 +104,37 @@ class HostProfile:
 
 
 @dataclass
+class GapRecord:
+    start_iso: str
+    end_iso: str
+    duration_sec: int
+    is_reboot: bool
+    reason: str = "TIMESTAMP_GAP"
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class SessionSummary:
+    session_id: int
+    boot_session_id: int
+    power_source: str
+    start_iso: str
+    end_iso: str
+    sample_count: int
+    avg_total_cpu_pct: float
+    peak_total_cpu_pct: float
+    avg_mem_pct: float
+    peak_mem_pct: float
+    min_cpu_perf_pct: float | None = None
+    incident_count: int = 0
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
 class AnalysisWindow:
     start_ts: int
     end_ts: int
@@ -94,9 +142,20 @@ class AnalysisWindow:
     end_iso: str
     total_samples: int
     wake_gaps: int
+    reboot_count: int = 0
+    gaps: list[GapRecord] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        return {
+            "start_ts": self.start_ts,
+            "end_ts": self.end_ts,
+            "start_iso": self.start_iso,
+            "end_iso": self.end_iso,
+            "total_samples": self.total_samples,
+            "wake_gaps": self.wake_gaps,
+            "reboot_count": self.reboot_count,
+            "gaps": [g.to_dict() for g in self.gaps],
+        }
 
 
 @dataclass
@@ -117,6 +176,7 @@ class ExecutiveKpis:
     max_dpc_isr_pct: float | None = None
     avg_dpc_isr_pct: float | None = None
     sys_drive_free_pct: float | None = None
+    min_sys_drive_free_pct: float | None = None
     max_timer_jitter_ms: int | None = None
     hung_window_count: int = 0
     max_gpu_total_pct: float | None = None
@@ -150,6 +210,18 @@ class ProcessSummaryItem:
     peak_gpu_pct: float | None = None
     peak_gpu_shared_mb: float | None = None
     parent_chain: list[str] = field(default_factory=list)
+    boot_session_id: int = 1
+    create_time_iso: str = ""
+    samples_seen: int = 0
+    window_total_samples: int = 0
+    active_equiv_cores_avg: float = 0.0
+    peak_single_core_pct: float = 0.0
+    peak_whole_machine_pct: float = 0.0
+    total_io_ops: int = 0
+    total_read_ops: int = 0
+    total_write_ops: int = 0
+    avg_iops: float = 0.0
+    avg_bytes_per_op: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -175,6 +247,8 @@ class IncidentSummary:
     top_offenders_by_iops: list[dict[str, Any]] = field(default_factory=list)
     top_offenders_by_cpu: list[dict[str, Any]] = field(default_factory=list)
     offline_hint: str = ""
+    started_before_window: bool = False
+    target_process: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -184,7 +258,9 @@ class IncidentSummary:
             "start": self.start_iso,
             "end": self.end_iso,
             "duration_sec": self.duration_sec,
+            "started_before_window": self.started_before_window,
             "affected_cores": self.affected_cores,
+            "target_process": self.target_process,
             "evidence": self.evidence,
             "top_pid": self.top_pid,
             "top_process_name": self.top_process_name,
@@ -223,7 +299,9 @@ class ReportPayload:
     anomaly_incidents: list[IncidentSummary] = field(default_factory=list)
     top_10_by_cpu: list[ProcessSummaryItem] = field(default_factory=list)
     top_10_by_iops: list[ProcessSummaryItem] = field(default_factory=list)
+    top_10_by_io_bytes: list[ProcessSummaryItem] = field(default_factory=list)
     top_10_by_memory: list[ProcessSummaryItem] = field(default_factory=list)
+    session_summaries: list[SessionSummary] = field(default_factory=list)
     unattributed_cpu_note: str = ""
     recommendations: list[str] = field(default_factory=list)
     timeline: list[TimelinePoint] = field(default_factory=list)

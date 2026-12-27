@@ -130,9 +130,9 @@ def run_export_dialog(paths: AppPaths, mode: str = "report") -> int:
 
     root = tk.Tk()
     root.title(
-        "WinPerfGuard v1.2 — 匯出 AI 二次分析資料包"
+        "WinPerfGuard v1.3 — 匯出 AI 二次分析資料包"
         if mode == "ai"
-        else "WinPerfGuard v1.2 — 匯出效能診斷報告"
+        else "WinPerfGuard v1.3 — 匯出效能診斷報告"
     )
     root.geometry("560x420")
     root.resizable(False, False)
@@ -311,7 +311,7 @@ def run_settings_dialog(paths: AppPaths) -> int:
     auto_status = mgr.get_status()
 
     root = tk.Tk()
-    root.title("WinPerfGuard v1.2 — 系統設定")
+    root.title("WinPerfGuard v1.3 — 系統設定")
     root.geometry("540x430")
     root.resizable(False, False)
 
@@ -405,7 +405,7 @@ def run_settings_dialog(paths: AppPaths) -> int:
 def run_status_dialog(paths: AppPaths) -> int:
     """Open the read-only live status viewer dialog."""
     root = tk.Tk()
-    root.title("WinPerfGuard v1.2 — 即時狀態檢視")
+    root.title("WinPerfGuard v1.3 — 即時狀態檢視")
     root.geometry("540x400")
 
     frame = ttk.Frame(root, padding=14)

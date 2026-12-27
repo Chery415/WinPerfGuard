@@ -94,7 +94,7 @@ class _DiagnosticPdf(FPDF):
         self.cell(
             0,
             8,
-            f"WinPerfGuard v1.2 — Page {self.page_no()} / {{nb}}",
+            f"WinPerfGuard v1.3 — Page {self.page_no()} / {{nb}}",
             align="C",
         )
 
@@ -149,7 +149,7 @@ def export_pdf(
     pdf.cell(
         0,
         10,
-        _safe("WinPerfGuard v1.2 — Windows 11 效能與遲緩診斷報告"),
+        _safe("WinPerfGuard v1.3 — Windows 11 效能與遲緩診斷報告"),
         new_x=XPos.LMARGIN,
         new_y=YPos.NEXT,
     )
@@ -164,7 +164,7 @@ def export_pdf(
         0,
         5,
         _safe(
-            f"分析區間：{aw.start_iso} ～ {aw.end_iso}（共 {aw.total_samples} 筆採樣，休眠斷點 {aw.wake_gaps} 次）\n"
+            f"分析區間：{aw.start_iso} ～ {aw.end_iso}（共 {aw.total_samples} 筆採樣，斷層／休眠 {aw.wake_gaps} 次，偵測重開機 {aw.reboot_count} 次）\n"
             f"主機環境：{hp.os} ｜ {hp.logical_cores} 邏輯核心 ｜ {hp.privilege_mode} ｜ 供電：{hp.power_source} ｜ "
             f"GPU 選配：{'開啟' if hp.gpu_monitor_enabled else '關閉'}\n"
             f"產出時間：{payload.generated_at_iso}"
@@ -183,7 +183,7 @@ def export_pdf(
         f"• 記憶體平均 / 峰值：{kpi.avg_mem_pct:.1f}% / {kpi.peak_mem_pct:.1f}%（Swap 峰值 {kpi.peak_swap_pct:.1f}%）",
         f"• 硬碟延遲 P95 / 最高忙碌%：{_fmt_opt(kpi.p95_disk_latency_ms, ' ms')} / {_fmt_opt(kpi.max_disk_busy_pct, '%')}（佇列上限 {_fmt_opt(kpi.max_avg_disk_queue_len, '', 2)}）",
         f"• 核心 DPC+ISR 最高 / 平均：{_fmt_opt(kpi.max_dpc_isr_pct, '%')} / {_fmt_opt(kpi.avg_dpc_isr_pct, '%')}（前景無回應 {kpi.hung_window_count} 次）",
-        f"• 系統碟剩餘空間：{_fmt_opt(kpi.sys_drive_free_pct, '%')}",
+        f"• 系統碟最低剩餘空間：{_fmt_opt(kpi.min_sys_drive_free_pct if kpi.min_sys_drive_free_pct is not None else kpi.sys_drive_free_pct, '%')}",
     ]
     for line in kpi_lines:
         pdf.multi_cell(0, 5.2, _safe(line), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
@@ -218,8 +218,8 @@ def export_pdf(
     _set_style(pdf, 8)
     for p in payload.top_10_by_cpu:
         line = (
-            f"PID {p.pid} {p.name} ｜ 等效 {p.equiv_cores_avg:.2f} 核 ｜ "
-            f"整機 {p.whole_machine_pct_avg:.2f}% ｜ 峰值 {p.peak_cpu_pct:.1f}% ｜ "
+            f"PID {p.pid} {p.name} ｜ 等效 {p.active_equiv_cores_avg:.2f} 核(存活) ｜ "
+            f"視窗整機 {p.whole_machine_pct_avg:.2f}% ｜ 峰值(單核) {p.peak_single_core_pct:.1f}% ｜ "
             f"RSS {p.peak_rss_mb:.1f} MB ｜ {p.access_status}\n"
             f"   指令：{truncate_text(p.cmdline, 180)}"
         )
@@ -239,8 +239,8 @@ def export_pdf(
     else:
         for p in payload.top_10_by_iops:
             line = (
-                f"PID {p.pid} {p.name} ｜ 總 IOPS {p.total_iops:,} "
-                f"（讀 {p.total_read_iops:,} / 寫 {p.total_write_iops:,}）｜ "
+                f"PID {p.pid} {p.name} ｜ 總 I/O {p.total_io_ops:,} 次 (均 {p.avg_iops:.1f}/s) "
+                f"（讀 {p.total_read_ops:,} / 寫 {p.total_write_ops:,}）｜ "
                 f"流量 {p.total_io_mb:.2f} MB ｜ {p.access_status}"
             )
             pdf.multi_cell(0, 4.6, _safe(line), new_x=XPos.LMARGIN, new_y=YPos.NEXT)

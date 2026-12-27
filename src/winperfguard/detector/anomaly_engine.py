@@ -1,8 +1,9 @@
-"""Seven-rule sliding-window anomaly detection engine (Rules A–G, v1.2)."""
+"""Seven-rule sliding-window anomaly detection engine (Rules A–G, v1.3)."""
 
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 import json
 from typing import Any
@@ -24,7 +25,14 @@ RULE_G_GPU_BOTTLENECK = "RULE_G_GPU_BOTTLENECK"
 
 MIB = 1024 * 1024
 MEM_LEAK_WINDOW_SEC = 3600
-MEM_LEAK_DELTA_BYTES = 500 * MIB
+MEM_LEAK_MIN_BASE_BYTES = 100 * MIB
+MEM_LEAK_DELTA_BYTES = 250 * MIB
+MEM_LEAK_MIN_GROWTH_RATIO = 0.50
+MEM_LEAK_MIN_DURATION_SEC = 1800
+MEM_LEAK_TAIL_WINDOW_SEC = 900
+MEM_LEAK_TAIL_PEAK_RATIO = 0.85
+MEM_LEAK_CLOSE_TAIL_RATIO = 0.80
+MEM_LEAK_EXCLUDED_NAMES = frozenset({"memory compression"})
 
 
 @dataclass
@@ -104,18 +112,50 @@ class EvaluationResult:
     closed_event_count: int
 
 
+def _build_target_process(sample: ProcessSampleRecord) -> dict[str, Any]:
+    return {
+        "pid": sample.catalog.pid,
+        "name": sample.catalog.name,
+        "exe_path": sample.catalog.exe_path,
+        "cmdline": sample.catalog.cmdline,
+        "access_status": sample.catalog.access_status,
+    }
+
+
+def _compute_rss_slope_mb_per_hr(hist: Sequence[tuple[int, int]]) -> float:
+    """Ordinary least-squares slope in MB/hour using pure Python."""
+    n = len(hist)
+    if n < 2:
+        return 0.0
+    t0 = hist[0][0]
+    xs = [(t - t0) / 3600.0 for t, _ in hist]
+    ys = [r / float(MIB) for _, r in hist]
+    x_mean = sum(xs) / n
+    y_mean = sum(ys) / n
+    denom = sum((x - x_mean) ** 2 for x in xs)
+    if denom <= 0.0:
+        return 0.0
+    numer = sum((x - x_mean) * (y - y_mean) for x, y in zip(xs, ys))
+    return numer / denom
+
+
 def _top_cpu_offenders(
-    samples: list[ProcessSampleRecord], limit: int = 5
+    samples: list[ProcessSampleRecord],
+    limit: int = 5,
+    logical_cores: int = 12,
 ) -> list[dict[str, Any]]:
     ranked = sorted(samples, key=lambda s: s.metrics.cpu_pct, reverse=True)[:limit]
+    cores = max(1, logical_cores)
     return [
         {
             "pid": s.catalog.pid,
             "ppid": s.catalog.ppid,
             "parent_name": s.catalog.parent_name,
             "name": s.catalog.name,
+            "exe_path": s.catalog.exe_path,
             "cmdline": s.catalog.cmdline,
-            "cpu_pct": round(s.metrics.cpu_pct, 2),
+            "cpu_single_core_pct": round(s.metrics.cpu_pct, 2),
+            "cpu_whole_machine_pct": round(s.metrics.cpu_pct / cores, 2),
             "access_status": s.catalog.access_status,
         }
         for s in ranked
@@ -141,6 +181,7 @@ def _top_iops_offenders(
             {
                 "pid": s.catalog.pid,
                 "name": s.catalog.name,
+                "exe_path": s.catalog.exe_path,
                 "cmdline": s.catalog.cmdline,
                 "iops_delta": iops,
                 "read_iops": s.metrics.io_read_count or 0,
@@ -356,7 +397,8 @@ class AnomalyEngine:
         if sys_m.cores_over_90_count >= 3:
             if streak_a.hit(ts) >= 3:
                 cores = _affected_cores(sys_m.cpu_per_core_json)
-                top5 = _top_cpu_offenders(procs, 5)
+                top5 = _top_cpu_offenders(procs, 5, logical_cores=tick.logical_cores)
+                top_iops_a = _top_iops_offenders(procs, 3)
                 top_item = top5[0] if top5 else None
                 self._activate_or_update(
                     key="RULE_A",
@@ -374,6 +416,7 @@ class AnomalyEngine:
                         "cpu_total_pct": sys_m.cpu_total_pct,
                         "unattributed_cpu_pct": tick.unattributed_cpu_pct,
                         "top_offenders": top5,
+                        "top_offenders_by_iops": top_iops_a,
                     },
                     root_cause_hint=(
                         f"{sys_m.cores_over_90_count} 個核心持續 >= 90%，"
@@ -420,7 +463,7 @@ class AnomalyEngine:
                         top_cmdline=sample.catalog.cmdline,
                         affected_cores_json=None,
                         evidence={
-                            "cpu_pct": round(sample.metrics.cpu_pct, 2),
+                            "cpu_single_core_pct": round(sample.metrics.cpu_pct, 2),
                             "equiv_cores": round(sample.metrics.cpu_pct / 100.0, 2),
                             "whole_machine_pct": round(
                                 sample.metrics.cpu_pct / max(1, tick.logical_cores),
@@ -428,6 +471,7 @@ class AnomalyEngine:
                             ),
                             "parent_name": sample.catalog.parent_name,
                             "access_status": sample.catalog.access_status,
+                            "target_process": _build_target_process(sample),
                         },
                         root_cause_hint=hint,
                         db=db,
@@ -442,8 +486,13 @@ class AnomalyEngine:
                 prev_sys=sample.metrics.cpu_times_sys,
             )
 
-            # --- Rule C1: Memory leak (>30% AND >500 MB within 1 hour) ---
-            if sample.metrics.rss_bytes is not None:
+            # --- Rule C1: Memory leak (strict v1.3 multi-gate filter) ---
+            proc_name_lower = (sample.catalog.name or "").strip().lower()
+            ckey = ("RULE_C_MEM", pkey[0], pkey[1])
+            if proc_name_lower in MEM_LEAK_EXCLUDED_NAMES:
+                closed_count += self._close_key(ckey)
+                self._rss_history.pop(pkey, None)
+            elif sample.metrics.rss_bytes is not None:
                 hist = self._rss_history.get(pkey)
                 if hist is None:
                     hist = deque()
@@ -451,14 +500,33 @@ class AnomalyEngine:
                 hist.append((ts, sample.metrics.rss_bytes))
                 while hist and (ts - hist[0][0]) > MEM_LEAK_WINDOW_SEC:
                     hist.popleft()
+
+                duration_sec = ts - hist[0][0] if hist else 0
                 min_rss = min(r for _, r in hist)
+                peak_rss = max(r for _, r in hist)
                 delta_rss = sample.metrics.rss_bytes - min_rss
-                ckey = ("RULE_C_MEM", pkey[0], pkey[1])
-                if (
-                    min_rss > 0
-                    and delta_rss > MEM_LEAK_DELTA_BYTES
-                    and (delta_rss / min_rss) > 0.30
-                ):
+                slope_mb_per_hr = _compute_rss_slope_mb_per_hr(hist)
+                tail_vals = [
+                    r for t, r in hist if t >= ts - MEM_LEAK_TAIL_WINDOW_SEC
+                ]
+                tail_avg = (sum(tail_vals) / len(tail_vals)) if tail_vals else 0.0
+                tail_to_peak_ratio = (tail_avg / peak_rss) if peak_rss > 0 else 0.0
+
+                base_ok = (
+                    duration_sec >= MEM_LEAK_MIN_DURATION_SEC
+                    and min_rss >= MEM_LEAK_MIN_BASE_BYTES
+                    and delta_rss >= MEM_LEAK_DELTA_BYTES
+                    and (delta_rss / min_rss) >= MEM_LEAK_MIN_GROWTH_RATIO
+                    and slope_mb_per_hr > 0.0
+                )
+                is_active_c = ckey in self._active
+                required_tail_ratio = (
+                    MEM_LEAK_CLOSE_TAIL_RATIO
+                    if is_active_c
+                    else MEM_LEAK_TAIL_PEAK_RATIO
+                )
+
+                if base_ok and tail_to_peak_ratio >= required_tail_ratio:
                     growth_pct = (delta_rss / min_rss) * 100.0
                     self._activate_or_update(
                         key=ckey,
@@ -474,18 +542,28 @@ class AnomalyEngine:
                         evidence={
                             "rss_min_mb": round(min_rss / MIB, 1),
                             "rss_curr_mb": round(sample.metrics.rss_bytes / MIB, 1),
+                            "rss_peak_mb": round(peak_rss / MIB, 1),
                             "rss_delta_mb": round(delta_rss / MIB, 1),
                             "growth_pct": round(growth_pct, 1),
+                            "duration_sec": duration_sec,
+                            "slope_mb_per_hr": round(slope_mb_per_hr, 2),
+                            "tail_15m_avg_mb": round(tail_avg / MIB, 1),
+                            "tail_to_peak_ratio": round(tail_to_peak_ratio, 3),
+                            "target_process": _build_target_process(sample),
                         },
                         root_cause_hint=(
-                            f"行程 {sample.catalog.name} 1 小時內記憶體增加 "
-                            f"{delta_rss / MIB:.1f} MB (+{growth_pct:.1f}%)，疑似記憶體洩漏。"
+                            f"行程 {sample.catalog.name} (PID {sample.catalog.pid}) "
+                            f"持續 {duration_sec // 60} 分鐘記憶體增加 "
+                            f"{delta_rss / MIB:.1f} MB (+{growth_pct:.1f}%，"
+                            f"斜率 +{slope_mb_per_hr:.1f} MB/hr)，疑似記憶體洩漏。"
                         ),
                         db=db,
                         new_events=new_events,
                     )
-                else:
+                elif is_active_c:
                     closed_count += self._close_key(ckey)
+                    # Reset baseline to current point to prevent overlapping re-trigger.
+                    self._rss_history[pkey] = deque([(ts, sample.metrics.rss_bytes)])
 
         # Clean up exited processes from Rule B/C state
         for active_key in list(self._active.keys()):

@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 
 from winperfguard.config import AppConfig
-from winperfguard.exporter.base import mask_sensitive_text
+from winperfguard.exporter.base import mask_sensitive_text, mask_username_value
 
 _SENSITIVE_KEY_NAMES = frozenset({"username", "user", "account"})
 
@@ -25,7 +25,7 @@ def mask_payload_for_ai(data: Any) -> Any:
         out: dict[str, Any] = {}
         for key, val in data.items():
             if key.lower() in _SENSITIVE_KEY_NAMES and val is not None:
-                out[key] = "[MASKED_USER]"
+                out[key] = mask_username_value(str(val))
             else:
                 out[key] = mask_payload_for_ai(val)
         return out
@@ -99,7 +99,7 @@ class OptionalAiProvider:
             else summary_json
         )
         prompt = (
-            "你是 Windows 11 系統效能診斷專家。請根據下列 WinPerfGuard v1.2 摘要 JSON，"
+            "你是 Windows 11 系統效能診斷專家。請根據下列 WinPerfGuard v1.3 摘要 JSON，"
             "以繁體中文提供簡明扼要的根因判讀與 3–5 點具體排查建議：\n\n"
             + json.dumps(payload_data, ensure_ascii=False)
         )

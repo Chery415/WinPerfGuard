@@ -1,4 +1,4 @@
-﻿# WinPerfGuard v1.2 - One-click release build, ZIP packaging, and SHA256 digest
+﻿# WinPerfGuard v1.3 - One-click release build, ZIP packaging, and SHA256 digest
 $ErrorActionPreference = "Stop"
 
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
@@ -30,7 +30,7 @@ if (-Not (Test-Path $ExePath)) {
 
 Write-Host "[3/4] Writing README_DEPLOY.txt..." -ForegroundColor Cyan
 $ReadmeText = @"
-WinPerfGuard v1.2 - Windows 11 綠色免安裝部署說明
+WinPerfGuard v1.3 - Windows 11 綠色免安裝部署說明
 ================================================
 1. 本資料夾內含完整執行環境，被監控電腦無需安裝 Python，亦無需系統管理員權限。
 2. 啟動方式：將整個資料夾解壓至任意具寫入權限目錄，雙擊 WinPerfGuard.exe 即背景常駐於系統匣。
@@ -42,7 +42,7 @@ WinPerfGuard v1.2 - Windows 11 綠色免安裝部署說明
 [System.IO.File]::WriteAllText((Join-Path $DistDir "README_DEPLOY.txt"), $ReadmeText, [System.Text.Encoding]::UTF8)
 
 Write-Host "[4/4] Creating release ZIP and SHA256 checksum..." -ForegroundColor Cyan
-$ZipPath = Join-Path $ProjectRoot "dist\WinPerfGuard_v1.2_Win64.zip"
+$ZipPath = Join-Path $ProjectRoot "dist\WinPerfGuard_v1.3_Win64.zip"
 $ShaPath = "$ZipPath.sha256"
 if (Test-Path $ZipPath) {
     Remove-Item -Force $ZipPath
@@ -50,7 +50,7 @@ if (Test-Path $ZipPath) {
 Compress-Archive -Path $DistDir -DestinationPath $ZipPath -Force
 
 $Hash = (Get-FileHash -Path $ZipPath -Algorithm SHA256).Hash
-"$Hash  WinPerfGuard_v1.2_Win64.zip" | Set-Content -Path $ShaPath -Encoding ASCII
+"$Hash  WinPerfGuard_v1.3_Win64.zip" | Set-Content -Path $ShaPath -Encoding ASCII
 
 $SizeMb = [Math]::Round((Get-Item $ZipPath).Length / 1MB, 2)
 Write-Host ""

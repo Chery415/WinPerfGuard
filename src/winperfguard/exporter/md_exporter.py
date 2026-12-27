@@ -1,4 +1,4 @@
-"""Structured Markdown report exporter for WinPerfGuard v1.2."""
+"""Structured Markdown report exporter for WinPerfGuard v1.3."""
 
 from __future__ import annotations
 
@@ -33,10 +33,10 @@ def render_markdown(payload: ReportPayload) -> str:
     kpi = payload.executive_kpis
 
     lines: list[str] = [
-        "# WinPerfGuard v1.2 — Windows 11 效能與遲緩診斷報告",
+        "# WinPerfGuard v1.3 — Windows 11 效能與遲緩診斷報告",
         "",
         f"- **產出時間**：{payload.generated_at_iso}",
-        f"- **分析區間**：`{aw.start_iso}` ～ `{aw.end_iso}`（共 {aw.total_samples} 筆採樣，休眠斷點 {aw.wake_gaps} 次）",
+        f"- **分析區間**：`{aw.start_iso}` ～ `{aw.end_iso}`（共 {aw.total_samples} 筆採樣，斷層／休眠 {aw.wake_gaps} 次，偵測重開機 {aw.reboot_count} 次）",
         f"- **主機環境**：{hp.os}（{hp.logical_cores} 邏輯核心／{hp.privilege_mode}／供電：{hp.power_source}／GPU 選配：{'開啟' if hp.gpu_monitor_enabled else '關閉'}）",
         "",
         "## 一、核心 KPI 摘要",
@@ -50,7 +50,7 @@ def render_markdown(payload: ReportPayload) -> str:
         f"| 記憶體平均／峰值 | {kpi.avg_mem_pct:.1f}% / {kpi.peak_mem_pct:.1f}% | Swap 峰值 {kpi.peak_swap_pct:.1f}% |",
         f"| 硬碟延遲 P95 / 最高忙碌% | {_fmt_opt(kpi.p95_disk_latency_ms, ' ms')} / {_fmt_opt(kpi.max_disk_busy_pct, '%')} | 區間平均佇列上限 {_fmt_opt(kpi.max_avg_disk_queue_len, '', 2)} |",
         f"| 核心 DPC+ISR 最高／平均 | {_fmt_opt(kpi.max_dpc_isr_pct, '%')} / {_fmt_opt(kpi.avg_dpc_isr_pct, '%')} | 前景無回應 {kpi.hung_window_count} 次／最大抖動 {_fmt_opt(kpi.max_timer_jitter_ms, ' ms')} |",
-        f"| 系統碟剩餘空間 | {_fmt_opt(kpi.sys_drive_free_pct, '%')} | 低於 10% 觸發規則 E |",
+        f"| 系統碟最低剩餘空間 | {_fmt_opt(kpi.min_sys_drive_free_pct if kpi.min_sys_drive_free_pct is not None else kpi.sys_drive_free_pct, '%')} | 低於 10% 觸發規則 E |",
     ]
     if kpi.max_gpu_total_pct is not None:
         lines.append(
@@ -86,15 +86,15 @@ def render_markdown(payload: ReportPayload) -> str:
     else:
         lines.extend(
             [
-                "| PID | 程式名稱 | 等效核數(均) | 整機%(均) | 峰值 CPU% | 權限 | 父行程鏈 | 啟動指令 |",
+                "| PID | 程式名稱 | 等效核數(存活均) | 視窗整機%(均) | 峰值 CPU%(單核) | 權限 | 父行程鏈 | 啟動指令 |",
                 "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
             ]
         )
         for p in payload.top_10_by_cpu:
             chain = " → ".join(p.parent_chain)
             lines.append(
-                f"| {p.pid} | {_md_cell(p.name)} | {p.equiv_cores_avg:.2f} | "
-                f"{p.whole_machine_pct_avg:.2f}% | {p.peak_cpu_pct:.1f}% | "
+                f"| {p.pid} | {_md_cell(p.name)} | {p.active_equiv_cores_avg:.2f} | "
+                f"{p.whole_machine_pct_avg:.2f}% | {p.peak_single_core_pct:.1f}% | "
                 f"{p.access_status} | {_md_cell(chain, 120)} | {_md_cell(p.cmdline, 120)} |"
             )
 
@@ -104,14 +104,14 @@ def render_markdown(payload: ReportPayload) -> str:
     else:
         lines.extend(
             [
-                "| PID | 程式名稱 | 總 IOPS | 讀／寫 IOPS | 總流量 MB | 權限 |",
-                "| :--- | :--- | :--- | :--- | :--- | :--- |",
+                "| PID | 程式名稱 | 總 I/O 次數 | 平均 IOPS | 讀／寫次數 | 總流量 MB | 權限 |",
+                "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
             ]
         )
         for p in payload.top_10_by_iops:
             lines.append(
-                f"| {p.pid} | {_md_cell(p.name)} | {p.total_iops} | "
-                f"{p.total_read_iops} / {p.total_write_iops} | "
+                f"| {p.pid} | {_md_cell(p.name)} | {p.total_io_ops} | {p.avg_iops:.1f} | "
+                f"{p.total_read_ops} / {p.total_write_ops} | "
                 f"{p.total_io_mb:.2f} | {p.access_status} |"
             )
 

@@ -1,4 +1,4 @@
-"""Unified WinPerfGuard v1.2 entrypoint with strict dual-process isolation.
+"""Unified WinPerfGuard v1.3 entrypoint with strict dual-process isolation.
 
 Each mode lazily imports ONLY the modules it needs so ``--daemon`` NEVER loads
 ``tkinter``, ``python-docx``, ``fpdf2``, ``winperfguard.analyzer``, or
@@ -30,9 +30,9 @@ def _safe_print(text: str) -> None:
 
 def _mutex_name_for_paths(data_dir_override: str | None) -> str:
     if not data_dir_override:
-        return r"Local\WinPerfGuard_v1_2_Daemon_Mutex"
+        return r"Local\WinPerfGuard_v1_3_Daemon_Mutex"
     digest = hashlib.sha256(data_dir_override.lower().encode("utf-8")).hexdigest()[:12]
-    return rf"Local\WinPerfGuard_v1_2_Daemon_{digest}"
+    return rf"Local\WinPerfGuard_v1_3_Daemon_{digest}"
 
 
 def _run_daemon(args: argparse.Namespace) -> int:
@@ -70,13 +70,20 @@ def _run_export_cli(args: argparse.Namespace) -> int:
     out_dir = args.out or str(paths.default_export_dir)
     formats = [item.strip() for item in args.formats.split(",") if item.strip()]
 
+    if args.no_redact:
+        mask_sensitive: bool | None = False
+    elif args.mask_sensitive:
+        mask_sensitive = True
+    else:
+        mask_sensitive = None
+
     manifest = run_export_job(
         paths,
         start_ts,
         end_ts,
         out_dir,
         formats,
-        mask_sensitive=True if args.mask_sensitive else None,
+        mask_sensitive=mask_sensitive,
     )
     _safe_print(json.dumps(manifest, ensure_ascii=False, indent=2))
     return 0
@@ -85,7 +92,7 @@ def _run_export_cli(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="WinPerfGuard",
-        description="WinPerfGuard v1.2 — Windows 11 lightweight performance monitor",
+        description="WinPerfGuard v1.3 — Windows 11 lightweight performance monitor",
     )
     parser.add_argument("--version", action="store_true", help="Print version and exit.")
     parser.add_argument("--data-dir", type=str, default=None, help="Override data directory.")
@@ -118,7 +125,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--mask-sensitive",
         action="store_true",
-        help="Mask usernames and user-profile paths in exported JSON/AI.",
+        help="Force masking usernames and user-profile paths in exported JSON/CSV (default on).",
+    )
+    parser.add_argument(
+        "--no-redact",
+        action="store_true",
+        help="Disable username and user-profile path redaction in exported JSON/CSV (local debugging only).",
     )
     return parser
 

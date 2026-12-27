@@ -70,7 +70,7 @@ def export_docx(payload: ReportPayload, output_path: Path | str) -> Path:
     _apply_doc_fonts(doc)
 
     title_p = doc.add_paragraph()
-    title_run = title_p.add_run("WinPerfGuard v1.2 — Windows 11 效能與遲緩診斷報告")
+    title_run = title_p.add_run("WinPerfGuard v1.3 — Windows 11 效能與遲緩診斷報告")
     title_run.bold = True
     _set_run_font(title_run, size_pt=16.0)
 
@@ -80,7 +80,7 @@ def export_docx(payload: ReportPayload, output_path: Path | str) -> Path:
 
     meta_p = doc.add_paragraph()
     meta_run = meta_p.add_run(
-        f"分析區間：{aw.start_iso} ～ {aw.end_iso}（共 {aw.total_samples} 筆採樣，休眠斷點 {aw.wake_gaps} 次）\n"
+        f"分析區間：{aw.start_iso} ～ {aw.end_iso}（共 {aw.total_samples} 筆採樣，斷層／休眠 {aw.wake_gaps} 次，偵測重開機 {aw.reboot_count} 次）\n"
         f"主機環境：{hp.os} ｜ {hp.logical_cores} 邏輯核心 ｜ {hp.privilege_mode} ｜ 供電：{hp.power_source} ｜ "
         f"GPU 選配：{'開啟' if hp.gpu_monitor_enabled else '關閉'}\n"
         f"產出時間：{payload.generated_at_iso}"
@@ -99,7 +99,7 @@ def export_docx(payload: ReportPayload, output_path: Path | str) -> Path:
         ["記憶體平均 / 峰值", f"{kpi.avg_mem_pct:.1f}% / {kpi.peak_mem_pct:.1f}%", f"Swap 峰值 {kpi.peak_swap_pct:.1f}%"],
         ["硬碟延遲 P95 / 最高忙碌%", f"{_fmt_opt(kpi.p95_disk_latency_ms, ' ms')} / {_fmt_opt(kpi.max_disk_busy_pct, '%')}", f"平均佇列上限 {_fmt_opt(kpi.max_avg_disk_queue_len, '', 2)}"],
         ["核心 DPC+ISR 最高 / 平均", f"{_fmt_opt(kpi.max_dpc_isr_pct, '%')} / {_fmt_opt(kpi.avg_dpc_isr_pct, '%')}", f"前景無回應 {kpi.hung_window_count} 次"],
-        ["系統碟剩餘空間", _fmt_opt(kpi.sys_drive_free_pct, "%"), "低於 10% 觸發規則 E"],
+        ["系統碟最低剩餘空間", _fmt_opt(kpi.min_sys_drive_free_pct if kpi.min_sys_drive_free_pct is not None else kpi.sys_drive_free_pct, "%"), "低於 10% 觸發規則 E"],
     ]
     _add_styled_table(doc, ["指標項目", "數值", "說明"], kpi_rows)
 
@@ -137,9 +137,9 @@ def export_docx(payload: ReportPayload, output_path: Path | str) -> Path:
             [
                 str(p.pid),
                 p.name,
-                f"{p.equiv_cores_avg:.2f}",
+                f"{p.active_equiv_cores_avg:.2f}",
                 f"{p.whole_machine_pct_avg:.2f}%",
-                f"{p.peak_cpu_pct:.1f}%",
+                f"{p.peak_single_core_pct:.1f}%",
                 p.access_status,
                 truncate_text(" → ".join(p.parent_chain), 110),
             ]
@@ -147,7 +147,7 @@ def export_docx(payload: ReportPayload, output_path: Path | str) -> Path:
         ]
         _add_styled_table(
             doc,
-            ["PID", "程式名稱", "等效核數", "整機%", "峰值CPU%", "權限", "父行程鏈"],
+            ["PID", "程式名稱", "等效核數(存活)", "視窗整機%", "峰值CPU%(單核)", "權限", "父行程鏈"],
             cpu_rows,
         )
     else:
@@ -164,8 +164,9 @@ def export_docx(payload: ReportPayload, output_path: Path | str) -> Path:
             [
                 str(p.pid),
                 p.name,
-                f"{p.total_iops:,}",
-                f"{p.total_read_iops:,} / {p.total_write_iops:,}",
+                f"{p.total_io_ops:,}",
+                f"{p.avg_iops:.1f}",
+                f"{p.total_read_ops:,} / {p.total_write_ops:,}",
                 f"{p.total_io_mb:.2f}",
                 p.access_status,
             ]
@@ -173,7 +174,7 @@ def export_docx(payload: ReportPayload, output_path: Path | str) -> Path:
         ]
         _add_styled_table(
             doc,
-            ["PID", "程式名稱", "總 IOPS", "讀 / 寫 IOPS", "流量 MB", "權限"],
+            ["PID", "程式名稱", "總 I/O 次數", "平均 IOPS", "讀 / 寫次數", "流量 MB", "權限"],
             iops_rows,
         )
     else:

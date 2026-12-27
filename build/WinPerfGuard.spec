@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller --onedir build specification for WinPerfGuard v1.2."""
+"""PyInstaller --onedir build specification for WinPerfGuard v1.3."""
 
 import os
 

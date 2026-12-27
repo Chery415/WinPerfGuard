@@ -253,9 +253,9 @@ def render_html(payload: ReportPayload) -> str:
             "<tr>"
             f"<td>{p.pid}</td>"
             f"<td><strong>{_esc(p.name)}</strong></td>"
-            f"<td>{p.equiv_cores_avg:.2f}</td>"
+            f"<td>{p.active_equiv_cores_avg:.2f}</td>"
             f"<td>{p.whole_machine_pct_avg:.2f}%</td>"
-            f"<td>{p.peak_cpu_pct:.1f}%</td>"
+            f"<td>{p.peak_single_core_pct:.1f}%</td>"
             f"<td>{p.peak_rss_mb:.1f} MB</td>"
             f'<td><span class="badge {access_cls}">{_esc(p.access_status)}</span></td>'
             f"<td class='mono small'>{_esc(chain, 140)}<br>{_esc(p.cmdline, 180)}</td>"
@@ -269,14 +269,15 @@ def render_html(payload: ReportPayload) -> str:
                 "<tr>"
                 f"<td>{p.pid}</td>"
                 f"<td><strong>{_esc(p.name)}</strong></td>"
-                f"<td>{p.total_iops:,}</td>"
-                f"<td>{p.total_read_iops:,} / {p.total_write_iops:,}</td>"
+                f"<td>{p.total_io_ops:,}</td>"
+                f"<td>{p.avg_iops:.1f}</td>"
+                f"<td>{p.total_read_ops:,} / {p.total_write_ops:,}</td>"
                 f"<td>{p.total_io_mb:.2f} MB</td>"
                 f"<td>{_esc(p.access_status)}</td>"
                 "</tr>"
             )
     else:
-        iops_rows = '<tr><td colspan="6" class="muted">本區間無顯著 IOPS 紀錄。</td></tr>'
+        iops_rows = '<tr><td colspan="7" class="muted">本區間無顯著 IOPS 紀錄。</td></tr>'
 
     rec_items = "".join(f"<li>{_esc(r)}</li>" for r in payload.recommendations)
     ai_section = ""
@@ -291,7 +292,7 @@ def render_html(payload: ReportPayload) -> str:
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>WinPerfGuard v1.2 — 效能與遲緩診斷報告</title>
+<title>WinPerfGuard v1.3 — 效能與遲緩診斷報告</title>
 <style>
   body {{ font-family: "Microsoft JhengHei", "Segoe UI", system-ui, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 24px; line-height: 1.5; }}
   .container {{ max-width: 1120px; margin: 0 auto; }}
@@ -326,9 +327,9 @@ def render_html(payload: ReportPayload) -> str:
 <body>
 <div class="container">
   <header>
-    <h1>WinPerfGuard v1.2 — Windows 11 效能與遲緩診斷報告</h1>
+    <h1>WinPerfGuard v1.3 — Windows 11 效能與遲緩診斷報告</h1>
     <div class="meta">
-      分析區間：{_esc(aw.start_iso)} ～ {_esc(aw.end_iso)}（共 {aw.total_samples} 筆採樣，休眠斷點 {aw.wake_gaps} 次）<br />
+      分析區間：{_esc(aw.start_iso)} ～ {_esc(aw.end_iso)}（共 {aw.total_samples} 筆採樣，斷層／休眠 {aw.wake_gaps} 次，偵測重開機 {aw.reboot_count} 次）<br />
       主機設定：{_esc(hp.os)} ｜ {hp.logical_cores} 邏輯核心 ｜ {_esc(hp.privilege_mode)} ｜ 供電：{_esc(hp.power_source)} ｜ GPU 選配：{'開啟' if hp.gpu_monitor_enabled else '關閉'} ｜ 產出：{_esc(payload.generated_at_iso)}
     </div>
   </header>
@@ -339,7 +340,7 @@ def render_html(payload: ReportPayload) -> str:
     <div class="kpi"><div class="label">硬碟 P95 延遲</div><div class="val">{_fmt_opt(kpi.p95_disk_latency_ms, ' ms')}</div><div class="sub">平均佇列上限 {_fmt_opt(kpi.max_avg_disk_queue_len, '', 2)}</div></div>
     <div class="kpi"><div class="label">DPC+ISR 最高 / 平均</div><div class="val">{_fmt_opt(kpi.max_dpc_isr_pct, '%')}</div><div class="sub">平均 {_fmt_opt(kpi.avg_dpc_isr_pct, '%')} ｜ 無回應 {kpi.hung_window_count} 次</div></div>
     <div class="kpi"><div class="label">未歸因系統 CPU</div><div class="val">{kpi.unattributed_system_cpu_avg_pct:.1f}%</div><div class="sub">峰值 {kpi.unattributed_system_cpu_peak_pct:.1f}%</div></div>
-    <div class="kpi"><div class="label">記憶體峰值 / 系統碟空間</div><div class="val">{kpi.peak_mem_pct:.1f}%</div><div class="sub">C: 剩餘 {_fmt_opt(kpi.sys_drive_free_pct, '%')}</div></div>
+    <div class="kpi"><div class="label">記憶體峰值 / 系統碟最低空間</div><div class="val">{kpi.peak_mem_pct:.1f}%</div><div class="sub">C: 最低 {_fmt_opt(kpi.min_sys_drive_free_pct if kpi.min_sys_drive_free_pct is not None else kpi.sys_drive_free_pct, '%')}</div></div>
   </div>
 
   <section class="card">
@@ -377,9 +378,9 @@ def render_html(payload: ReportPayload) -> str:
 
   <section class="card">
     <details open>
-      <summary>四、Top 10 CPU 行程（含等效核心數、整機% 與父行程鏈）</summary>
+      <summary>四、Top 10 CPU 行程（含存活等效核數、視窗整機% 與父行程鏈）</summary>
       <table>
-        <thead><tr><th>PID</th><th>程式名稱</th><th>等效核數(均)</th><th>整機%(均)</th><th>峰值 CPU%</th><th>峰值 RSS</th><th>權限</th><th>父行程鏈與啟動指令</th></tr></thead>
+        <thead><tr><th>PID</th><th>程式名稱</th><th>等效核數(存活均)</th><th>視窗整機%(均)</th><th>峰值 CPU%(單核)</th><th>峰值 RSS</th><th>權限</th><th>父行程鏈與啟動指令</th></tr></thead>
         <tbody>{cpu_rows}</tbody>
       </table>
     </details>
@@ -389,7 +390,7 @@ def render_html(payload: ReportPayload) -> str:
     <details open>
       <summary>五、Top 10 IOPS 行程（4K 小檔隨機讀寫排查）</summary>
       <table>
-        <thead><tr><th>PID</th><th>程式名稱</th><th>總 IOPS</th><th>讀 / 寫 IOPS</th><th>總流量</th><th>權限</th></tr></thead>
+        <thead><tr><th>PID</th><th>程式名稱</th><th>總 I/O 次數</th><th>平均 IOPS</th><th>讀 / 寫次數</th><th>總流量</th><th>權限</th></tr></thead>
         <tbody>{iops_rows}</tbody>
       </table>
     </details>

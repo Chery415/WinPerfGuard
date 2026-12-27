@@ -64,6 +64,7 @@ class SystemSampler:
         net_io_fn: Callable[[], Any] | None = None,
         battery_fn: Callable[[], Any] | None = None,
         disk_usage_fn: Callable[[str], Any] | None = None,
+        boot_time_fn: Callable[[], float] | None = None,
         system_drive_path: str | None = None,
     ) -> None:
         self.config = config
@@ -92,6 +93,7 @@ class SystemSampler:
         self._net_io_fn = net_io_fn or psutil.net_io_counters
         self._battery_fn = battery_fn or psutil.sensors_battery
         self._disk_usage_fn = disk_usage_fn or psutil.disk_usage
+        self._boot_time_fn = boot_time_fn or psutil.boot_time
         self._system_drive_path = system_drive_path or _default_system_drive()
 
         self.logical_cores = max(1, psutil.cpu_count(logical=True) or 1)
@@ -124,6 +126,24 @@ class SystemSampler:
             return (int(io.bytes_sent), int(io.bytes_recv))
         except (OSError, AttributeError, RuntimeError):
             return (None, None)
+
+    def _safe_boot_time(self) -> int | None:
+        try:
+            return int(self._boot_time_fn())
+        except (OSError, ValueError, TypeError, RuntimeError):
+            return None
+
+    def warmup_baselines(self) -> None:
+        """Warm up system, PDH, and per-process baselines before the first tick."""
+        self._prime_system_baselines()
+        try:
+            self._pdh.collect()
+        except Exception:
+            pass
+        try:
+            self._procs.collect_all(0)
+        except Exception:
+            pass
 
     def _safe_power_plugged(self) -> int:
         # Desktop systems return None from sensors_battery(); treat as AC power.
@@ -346,6 +366,7 @@ class SystemSampler:
             timer_jitter_ms=timer_jitter_ms,
             hung_window_detected=hung_detected,
             marker_flag=marker_flag,
+            boot_time=self._safe_boot_time(),
         )
 
         return TickData(
@@ -410,6 +431,7 @@ class SystemSampler:
             timer_jitter_ms=0,
             hung_window_detected=0,
             marker_flag="SYSTEM_WAKE",
+            boot_time=self._safe_boot_time(),
         )
         return TickData(
             system=sys_record,

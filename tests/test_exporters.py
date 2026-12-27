@@ -199,7 +199,7 @@ def test_offline_analyzer_kpis_chains_and_empty_window(tmp_path: Path) -> None:
 
     with MetricsDatabase(db_path, read_only=True) as ro_db:
         payload = analyze_window(ro_db, start_ts, end_ts, config=AppConfig())
-        assert payload.schema_version == "1.2"
+        assert payload.schema_version == "1.3"
         assert payload.analysis_window.total_samples == 20
         assert payload.analysis_window.wake_gaps == 1
         assert payload.host_profile.logical_cores == 12
@@ -212,11 +212,12 @@ def test_offline_analyzer_kpis_chains_and_empty_window(tmp_path: Path) -> None:
         assert kpi.max_avg_disk_queue_len == 4.6
         assert kpi.max_dpc_isr_pct == 12.2
         assert kpi.sys_drive_free_pct == 18.5
+        assert kpi.min_sys_drive_free_pct == 18.5
         assert kpi.unattributed_system_cpu_avg_pct >= 0.0
 
         assert payload.top_10_by_cpu[0].name == "python.exe"
         assert payload.top_10_by_cpu[0].parent_chain == [
-            "PID 4",
+            "EXITED_PARENT(4)",
             "explorer.exe(100)",
             "cmd.exe(200)",
             "python.exe(300)",
@@ -292,7 +293,7 @@ def test_all_five_exporters_end_to_end(tmp_path: Path) -> None:
         # 1. Markdown
         md_path = export_markdown(payload, tmp_path / "report.md")
         md_text = md_path.read_text(encoding="utf-8")
-        assert "WinPerfGuard v1.2" in md_text
+        assert "WinPerfGuard v1.3" in md_text
         assert "SearchIndexer.exe" in md_text
         assert "\\|" in md_text  # escaped pipe in cmdline
 
@@ -309,7 +310,7 @@ def test_all_five_exporters_end_to_end(tmp_path: Path) -> None:
         assert docx_path.exists() and docx_path.stat().st_size > 10_000
         doc = Document(str(docx_path))
         full_doc_text = "\n".join(p.text for p in doc.paragraphs)
-        assert "WinPerfGuard v1.2" in full_doc_text
+        assert "WinPerfGuard v1.3" in full_doc_text
         assert "核心 KPI 摘要" in full_doc_text
 
         # 4. PDF (.pdf) with msjh.ttc Traditional Chinese & long unspaced token safety
@@ -321,7 +322,7 @@ def test_all_five_exporters_end_to_end(tmp_path: Path) -> None:
         if sys.platform == "win32":
             assert font_used == "MSJH"
 
-        # 5. AI Bundle (Schema v1.2 JSON + 3 raw CSVs)
+        # 5. AI Bundle (Schema v1.3 JSON + 3 raw CSVs, all redacted)
         bundle = export_ai_bundle(
             ro_db, payload, tmp_path / "ai_bundle", mask_sensitive=True
         )
@@ -330,20 +331,26 @@ def test_all_five_exporters_end_to_end(tmp_path: Path) -> None:
         summary_obj = json.loads(
             bundle.summary_json_path.read_text(encoding="utf-8")
         )
-        assert summary_obj["schema_version"] == "1.2"
+        assert summary_obj["schema_version"] == "1.3"
         for key in (
+            "schema_notes",
             "host_profile",
             "analysis_window",
             "executive_kpis",
+            "session_summaries",
+            "anomaly_summary",
             "anomaly_incidents",
             "top_10_by_cpu",
             "top_10_by_iops",
+            "top_10_by_io_bytes",
             "attached_raw_csv_files",
         ):
             assert key in summary_obj
         assert summary_obj["attached_raw_csv_files"] == ATTACHED_CSV_NAMES
-        # Masked user path check
+        # Masked user path check across JSON AND raw CSVs (BUG-07)
         assert "Alice" not in json.dumps(summary_obj, ensure_ascii=False)
+        assert "Alice" not in bundle.process_csv_path.read_text(encoding="utf-8-sig")
+        assert "Alice" not in bundle.anomaly_csv_path.read_text(encoding="utf-8-sig")
 
         with bundle.system_csv_path.open(encoding="utf-8-sig") as f:
             sys_csv_rows = list(csv.DictReader(f))

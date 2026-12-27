@@ -216,10 +216,21 @@ class TestAnomalyRules:
 
     def test_rule_c_memory_leak_and_disk_throughput(self) -> None:
         engine = AnomalyEngine()
-        # Memory leak: 1000 MB -> 1600 MB (+600 MB, +60%)
-        engine.evaluate(_tick(1000, procs=[_proc(1000, 77, "leaky.exe", rss_mb=1000.0)]))
-        res = engine.evaluate(_tick(1600, procs=[_proc(1600, 77, "leaky.exe", rss_mb=1600.0)]))
+        # Memory leak: 150 MB -> 450 MB (+300 MB, +200%) over 35 minutes, steady tail
+        all_new = []
+        for idx in range(36):
+            ts = 1000 + idx * 60
+            rss_mb = 150.0 + idx * (300.0 / 35.0)
+            res = engine.evaluate(_tick(ts, procs=[_proc(ts, 77, "leaky.exe", rss_mb=rss_mb)]))
+            all_new.extend(res.new_events)
         assert RULE_C_MEM_LEAK in res.active_rules
+        c_events = [e for e in all_new if e.rule_triggered == RULE_C_MEM_LEAK]
+        assert len(c_events) == 1
+        c_ev = c_events[0]
+        c_evidence = json.loads(c_ev.evidence_json or "{}")
+        assert c_evidence["target_process"]["pid"] == 77
+        assert c_evidence["target_process"]["name"] == "leaky.exe"
+        assert c_evidence["slope_mb_per_hr"] > 0.0
 
         # Disk throughput > 150 MB/s for 3 consecutive ticks
         engine2 = AnomalyEngine()

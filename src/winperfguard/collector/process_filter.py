@@ -384,7 +384,11 @@ class ProcessCollector:
     ) -> tuple[list[ProcessSampleRecord], float]:
         now_mono = time.monotonic()
         infos = _query_windows_processes()
-        pid_to_name = {info.pid: info.name for info in infos if info.name}
+        pid_to_info: dict[int, tuple[str, float]] = {
+            info.pid: (info.name, info.create_time)
+            for info in infos
+            if info.name
+        }
 
         live_keys: set[tuple[int, float]] = set()
         samples: list[ProcessSampleRecord] = []
@@ -394,7 +398,13 @@ class ProcessCollector:
         for info in infos:
             key = (info.pid, info.create_time)
             live_keys.add(key)
-            parent_name = pid_to_name.get(info.ppid) if info.ppid else None
+            parent_name: str | None = None
+            if info.ppid:
+                pinfo = pid_to_info.get(info.ppid)
+                if pinfo is not None:
+                    p_name, p_ct = pinfo
+                    if p_ct == 0.0 or info.create_time == 0.0 or p_ct <= info.create_time:
+                        parent_name = p_name
 
             cached = self._cache.get(key)
             if cached is None:
@@ -538,7 +548,7 @@ class ProcessCollector:
             )
 
         discovered: list[tuple[Any, int, float, str, int | None]] = []
-        pid_to_name: dict[int, str] = {}
+        pid_to_info: dict[int, tuple[str, float]] = {}
 
         for proc in self._process_iter_fn():
             try:
@@ -555,7 +565,7 @@ class ProcessCollector:
                 continue
             discovered.append((proc, pid, create_time, name, ppid))
             if name:
-                pid_to_name[pid] = name
+                pid_to_info[pid] = (name, create_time)
 
         live_keys: set[tuple[int, float]] = set()
         samples: list[ProcessSampleRecord] = []
@@ -564,7 +574,13 @@ class ProcessCollector:
         for proc, pid, create_time, name, ppid in discovered:
             key = (pid, create_time)
             live_keys.add(key)
-            parent_name = pid_to_name.get(ppid) if ppid is not None else None
+            parent_name: str | None = None
+            if ppid is not None:
+                pinfo = pid_to_info.get(ppid)
+                if pinfo is not None:
+                    p_name, p_ct = pinfo
+                    if p_ct == 0.0 or create_time == 0.0 or p_ct <= create_time:
+                        parent_name = p_name
 
             cached = self._cache.get(key)
             if cached is None:

@@ -264,7 +264,7 @@ class TestDatabaseSchemaAndOperations:
             ):
                 assert col in view_cols
 
-            # System metrics column check including v1.2 disk_avg_queue_len
+            # System metrics column check including v1.2 disk_avg_queue_len & v1.3 boot_time
             sys_cols = [
                 row[1]
                 for row in db.connection.execute(
@@ -272,7 +272,8 @@ class TestDatabaseSchemaAndOperations:
                 ).fetchall()
             ]
             assert "disk_avg_queue_len" in sys_cols
-            assert len(sys_cols) == 26
+            assert "boot_time" in sys_cols
+            assert len(sys_cols) == 27
 
             # FK violation 1: inserting orphan process_metrics row
             with pytest.raises(sqlite3.IntegrityError):

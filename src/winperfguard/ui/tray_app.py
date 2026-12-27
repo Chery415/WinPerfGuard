@@ -138,7 +138,7 @@ class DaemonController:
         self._last_cleanup_ts: float | None = None
 
         self.has_anomaly = False
-        self.latest_summary = "WinPerfGuard v1.2 — 啟動中..."
+        self.latest_summary = "WinPerfGuard v1.3 — 啟動中..."
         self.tick_count = 0
 
     def _reload_config_if_changed(self) -> None:
@@ -160,7 +160,7 @@ class DaemonController:
         )
         perf_str = f"{perf_pct:.0f}%" if perf_pct is not None else "N/A"
         tip = (
-            f"WinPerfGuard v1.2 [{status}]\n"
+            f"WinPerfGuard v1.3 [{status}]\n"
             f"CPU {cpu_total:.1f}% | 效能 {perf_str} | RAM {mem_pct:.1f}%"
         )
         # Windows NotifyIcon tooltip limit is 128 chars
@@ -219,6 +219,14 @@ class DaemonController:
 
     def run_loop(self, max_ticks: int | None = None) -> None:
         """Blocking loop intended for ``--no-tray`` or a background thread."""
+        # Warm up system, PDH, and per-process baselines so APP_START tick is aligned.
+        try:
+            self.sampler.warmup_baselines()
+        except Exception as exc:
+            LOGGER.warning("Baseline warm-up error: %s", exc)
+        if self._stop_event.wait(timeout=0.5):
+            return
+
         first = True
         while not self._stop_event.is_set():
             started = time.monotonic()
@@ -313,7 +321,7 @@ class TrayApplication:
         self.icon = pystray.Icon(
             name="WinPerfGuard",
             icon=self._icon_ok,
-            title="WinPerfGuard v1.2 — 啟動中...",
+            title="WinPerfGuard v1.3 — 啟動中...",
             menu=self._build_menu(),
         )
 

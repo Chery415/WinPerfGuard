@@ -135,3 +135,8 @@ def test_dual_process_concurrent_daemon_and_export_cli(tmp_path: Path) -> None:
         rows = ro_db.query_system_metrics(0, int(time.time()) + 60)
         assert len(rows) == 2
         assert rows[0]["marker_flag"] == "APP_START"
+        assert rows[0]["boot_time"] is not None
+        # BUG-12: APP_START tick must already have aligned process_metrics rows
+        app_start_ts = int(rows[0]["timestamp"])
+        start_procs = ro_db.query_process_metrics_full(app_start_ts, app_start_ts)
+        assert len(start_procs) > 0
